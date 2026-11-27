@@ -20,7 +20,7 @@ export default function Today() {
   const total = sum(entries)
   const [edit, setEdit] = useState<Entry | null>(null)
 
-  const lastBackup = Number(localStorage.getItem('lastBackup') || 0)
+  const lastBackup = Number(localStorage.getItem('nutricion.lastBackup') || 0)
   const entryCount = useLiveQuery(() => db.entries.count(), []) ?? 0
   const needBackup = entryCount >= 15 && Date.now() - lastBackup > 7 * 86400000
 

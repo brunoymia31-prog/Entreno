@@ -27,8 +27,8 @@ export default function AddFood() {
   const [msg, setMsg] = useState('')
   const [net, setNet] = useState<{ loading: boolean; results: Omit<Food, 'id'>[]; error: string; searched: string }>({ loading: false, results: [], error: '', searched: '' })
   const abort = useRef<AbortController | null>(null)
-  const [store, setStoreState] = useState<StoreId | null>(() => (localStorage.getItem('store') as StoreId) || null)
-  const setStore = (s: StoreId | null) => { setStoreState(s); if (s) localStorage.setItem('store', s); else localStorage.removeItem('store') }
+  const [store, setStoreState] = useState<StoreId | null>(() => (localStorage.getItem('nutricion.store') as StoreId) || null)
+  const setStore = (s: StoreId | null) => { setStoreState(s); if (s) localStorage.setItem('nutricion.store', s); else localStorage.removeItem('nutricion.store') }
 
   const foods = useLiveQuery(() => db.foods.toArray(), []) ?? []
   const recipes = useLiveQuery(() => db.recipes.toArray(), []) ?? []

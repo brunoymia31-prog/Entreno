@@ -141,5 +141,5 @@ export async function importAll(data: Record<string, unknown>) {
       await db.table(t).bulkAdd((data[t] as unknown[]) ?? [])
     }
   })
-  localStorage.setItem('lastBackup', String(Date.now()))
+  localStorage.setItem('nutricion.lastBackup', String(Date.now()))
 }

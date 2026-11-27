@@ -7,7 +7,7 @@ export default function Settings() {
   const file = useRef<HTMLInputElement>(null)
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [msg, setMsg] = useState('')
-  const last = Number(localStorage.getItem('lastBackup') || 0)
+  const last = Number(localStorage.getItem('nutricion.lastBackup') || 0)
   const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent)
 
@@ -15,7 +15,7 @@ export default function Settings() {
 
   async function doExport() {
     download(`nutricion-copia-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(await exportAll()))
-    localStorage.setItem('lastBackup', String(Date.now()))
+    localStorage.setItem('nutricion.lastBackup', String(Date.now()))
     setMsg('Copia descargada ✔')
   }
   async function doImport(f: File) {
