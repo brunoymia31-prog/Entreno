@@ -17,8 +17,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            nutricion/package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Compilar la app de nutrición
+        working-directory: nutricion
+        run: |
+          npm ci
+          npm run build
+          cp -r dist ../dist/nutricion
       - name: Publicar dist en la rama gh-pages
         run: |
           cd dist

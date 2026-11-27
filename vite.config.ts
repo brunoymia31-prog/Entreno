@@ -10,6 +10,8 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // La app de nutrición vive en /nutricion/: el modo sin conexión de Entreno no debe quedarse con sus visitas
+      workbox: { navigateFallbackDenylist: [/\/nutricion(\/|$)/] },
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Entreno',
