@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { db, MEALS, recipePer100, scale, type Food, type Recipe } from '../db'
-import { offByBarcode, offSearch } from '../off'
+import { offByBarcode, offSearch, STORES, type StoreId } from '../off'
 import { Button, Card, Empty, Header, inputCls, Segmented, Sheet } from '../components/ui'
 import { QuantitySheet, type Portionable } from '../components/QuantitySheet'
 import { Scanner } from '../components/Scanner'
@@ -27,6 +27,8 @@ export default function AddFood() {
   const [msg, setMsg] = useState('')
   const [net, setNet] = useState<{ loading: boolean; results: Omit<Food, 'id'>[]; error: string; searched: string }>({ loading: false, results: [], error: '', searched: '' })
   const abort = useRef<AbortController | null>(null)
+  const [store, setStoreState] = useState<StoreId | null>(() => (localStorage.getItem('store') as StoreId) || null)
+  const setStore = (s: StoreId | null) => { setStoreState(s); if (s) localStorage.setItem('store', s); else localStorage.removeItem('store') }
 
   const foods = useLiveQuery(() => db.foods.toArray(), []) ?? []
   const recipes = useLiveQuery(() => db.recipes.toArray(), []) ?? []
@@ -41,14 +43,14 @@ export default function AddFood() {
   }, [foods, q, tab])
   const recipeList = useMemo(() => recipes.filter((r) => !q.trim() || norm(r.name).includes(norm(q.trim()))).sort((a, b) => (b.lastUsed ?? 0) - (a.lastUsed ?? 0)), [recipes, q])
 
-  async function searchNet() {
+  async function searchNet(st: StoreId | null = store) {
     const term = q.trim()
     if (term.length < 2) return
     abort.current?.abort()
     const ctrl = new AbortController(); abort.current = ctrl
     setNet({ loading: true, results: [], error: '', searched: term })
     try {
-      setNet({ loading: false, results: await offSearch(term, ctrl.signal), error: '', searched: term })
+      setNet({ loading: false, results: await offSearch(term, st, ctrl.signal), error: '', searched: term })
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setNet({ loading: false, results: [], error: navigator.onLine ? 'No se pudo buscar. Prueba de nuevo en un momento.' : 'Sin conexión: la búsqueda por internet necesita datos.', searched: term })
     }
@@ -104,7 +106,7 @@ export default function AddFood() {
         <div className="flex gap-2">
           <input className={inputCls + ' flex-1'} placeholder="Buscar alimento…" value={q} type="search"
             onChange={(e) => { setQ(e.target.value); if (tab === 'recientes' && e.target.value) setTab('mios') }}
-            onKeyDown={(e) => { if (e.key === 'Enter' && tab === 'internet') searchNet() }} />
+            onKeyDown={(e) => { if (e.key === 'Enter' && tab === 'internet') searchNet() }} enterKeyHint="search" />
           <button className="rounded-xl bg-zinc-800 px-3" onClick={() => setScan(true)} aria-label="Escanear código de barras">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8" /></svg>
           </button>
@@ -114,11 +116,17 @@ export default function AddFood() {
 
         {tab === 'internet' && (
           <>
-            <Button variant="soft" className="w-full" disabled={q.trim().length < 2 || net.loading} onClick={searchNet}>
-              {net.loading ? 'Buscando…' : q.trim().length < 2 ? 'Escribe qué buscar' : `Buscar «${q.trim()}» en Open Food Facts`}
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
+              {[[null, 'Todos'] as const, ...STORES.map((s) => [s.id, s.label] as const)].map(([id, l]) => (
+                <button key={l} onClick={() => { setStore(id); if (net.searched && q.trim().length >= 2) searchNet(id) }}
+                  className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${store === id ? 'bg-orange-400 text-zinc-950 font-semibold' : 'bg-zinc-800 text-zinc-300'}`}>{l}</button>
+              ))}
+            </div>
+            <Button variant="soft" className="w-full" disabled={q.trim().length < 2 || net.loading} onClick={() => searchNet()}>
+              {net.loading ? 'Buscando…' : q.trim().length < 2 ? 'Escribe qué buscar' : `Buscar «${q.trim()}»${store ? ` en ${STORES.find((x) => x.id === store)!.label}` : ' en Open Food Facts'}`}
             </Button>
             {net.error && <p className="text-sm text-amber-300">{net.error}</p>}
-            {!net.loading && net.searched && !net.error && net.results.length === 0 && <Empty>Sin resultados. Prueba con otras palabras o escanea el código de barras.</Empty>}
+            {!net.loading && net.searched && !net.error && net.results.length === 0 && <Empty>Sin resultados{store ? ' en este súper' : ''}. Prueba con otras palabras{store ? ', mira en «Todos»' : ''} o escanea el código de barras.</Empty>}
             <FoodList foods={net.results} onPick={(f) => setSel({ kind: 'food', food: f })} />
           </>
         )}
@@ -145,7 +153,7 @@ export default function AddFood() {
           <>
             {tab === 'recientes' && list.length === 0 && <Empty>Aquí aparecerán los alimentos que vayas usando. Busca uno arriba, mira la pestaña Alimentos o escanea un código de barras.</Empty>}
             {tab === 'mios' && q.trim() && list.length === 0 && (
-              <Card onClick={() => { setTab('internet'); setTimeout(searchNet, 0) }}><p className="text-sm text-zinc-300">No está en tus alimentos. <span className="text-orange-400">Buscar «{q.trim()}» en internet →</span></p></Card>
+              <Card onClick={() => { setTab('internet'); setTimeout(() => searchNet(), 0) }}><p className="text-sm text-zinc-300">No está en tus alimentos. <span className="text-orange-400">Buscar «{q.trim()}» en internet →</span></p></Card>
             )}
             <FoodList foods={list} onPick={(f) => setSel({ kind: 'food', food: f })} />
           </>
